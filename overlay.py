@@ -7,10 +7,12 @@ import tkinter as tk
 from tkinter import font
 import sys
 import time
+import os
+import threading
 
 
 class Overlay:
-    def __init__(self, text="Overlay", position="top-right", opacity=0.7, font_size=16):
+    def __init__(self, text="Overlay", position="top-right", opacity=0.7, font_size=16, file_to_watch=None, read_file=False):
         """
         Initialize the overlay window.
         
@@ -19,11 +21,17 @@ class Overlay:
             position: One of 'top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'
             opacity: Window opacity (0.0 to 1.0)
             font_size: Size of the font
+            file_to_watch: Path to file to monitor for changes
+            read_file: If True, read the file content and display it; if False, display file path
         """
         self.text = text
         self.position = position
         self.opacity = opacity
         self.font_size = font_size
+        self.file_to_watch = file_to_watch
+        self.read_file = read_file
+        self._stop_monitoring = False
+        self._monitor_thread = None
         
         # Create main window
         self.root = tk.Tk()
@@ -66,6 +74,10 @@ class Overlay:
         
         # Position the window
         self.position_window()
+        
+        # Start file monitoring if file_to_watch is provided
+        if self.file_to_watch:
+            self._start_file_monitoring()
     
     def position_window(self):
         """Position the overlay window based on the specified position."""
@@ -112,6 +124,7 @@ class Overlay:
     
     def quit(self):
         """Quit the overlay."""
+        self._stop_file_monitoring()
         self.root.quit()
         self.root.destroy()
     
@@ -142,6 +155,42 @@ class Overlay:
     def run(self):
         """Run the overlay main loop."""
         self.root.mainloop()
+    
+    def _start_file_monitoring(self):
+        """Start file monitoring in a background thread."""
+        self._stop_monitoring = False
+        self._monitor_thread = threading.Thread(target=self._monitor_file, daemon=True)
+        self._monitor_thread.start()
+    
+    def _monitor_file(self):
+        """Monitor file for changes and update overlay text."""
+        last_mtime = None
+        while not self._stop_monitoring:
+            try:
+                if os.path.exists(self.file_to_watch):
+                    current_mtime = os.path.getmtime(self.file_to_watch)
+                    if last_mtime is None or current_mtime > last_mtime:
+                        last_mtime = current_mtime
+                        if self.read_file:
+                            try:
+                                with open(self.file_to_watch, 'r', encoding='utf-8') as f:
+                                    content = f.read()
+                                self.root.after(0, lambda c=content: self.update_text(c))
+                            except Exception:
+                                pass
+                        else:
+                            self.root.after(0, lambda: self.update_text(self.file_to_watch))
+                else:
+                    self.root.after(0, lambda: self.update_text("File not found"))
+            except Exception:
+                pass
+            time.sleep(0.5)
+    
+    def _stop_file_monitoring(self):
+        """Stop file monitoring thread."""
+        self._stop_monitoring = True
+        if self._monitor_thread:
+            self._monitor_thread.join(timeout=1.0)
 
 
 def main():
@@ -158,6 +207,9 @@ def main():
                         help="Window opacity (0.0 to 1.0)")
     parser.add_argument("-s", "--font-size", type=int, default=16,
                         help="Font size")
+    parser.add_argument("-f", "--file", help="File path to monitor for changes")
+    parser.add_argument("-r", "--read-file", action="store_true",
+                        help="Read file content and display it (use with -f)")
     
     args = parser.parse_args()
     
@@ -165,7 +217,9 @@ def main():
         text=args.text,
         position=args.position,
         opacity=args.opacity,
-        font_size=args.font_size
+        font_size=args.font_size,
+        file_to_watch=args.file,
+        read_file=args.read_file
     )
     
     try:

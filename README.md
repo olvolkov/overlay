@@ -53,6 +53,8 @@ python overlay.py
 | `--position` | `-p` | Position on screen | "top-right" |
 | `--opacity` | `-o` | Window opacity (0.0 to 1.0) | 0.7 |
 | `--font-size` | `-s` | Font size | 16 |
+| `--file` | `-f` | File path to monitor for changes | None |
+| `--read-file` | `-r` | Read file content and display it (use with -f) | False |
 
 ### Position Options
 
@@ -80,6 +82,20 @@ Display centered text with default settings:
 
 ```bash
 python overlay.py -p center
+```
+
+### File Monitoring
+
+Monitor a file and display its path:
+
+```bash
+python overlay.py -f "C:/path/to/file.txt"
+```
+
+Monitor a file and display its content:
+
+```bash
+python overlay.py -f "C:/path/to/file.txt" -r
 ```
 
 ## Interaction
