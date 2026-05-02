@@ -6,10 +6,12 @@ Overlay Program - Displays semi-transparent text on top of other windows.
 import tkinter as tk
 from tkinter import font
 import sys
-import time
 import os
 import threading
 import ctypes
+import time
+from watchdog.observers import Observer
+from watchdog.events import FileSystemEventHandler
 
 
 class Overlay:
@@ -42,8 +44,8 @@ class Overlay:
         self.window_height = window_height
         self.corner_radius = corner_radius
         self.clickable = clickable
-        self._stop_monitoring = False
-        self._monitor_thread = None
+        self._observer = None
+        self._file_handler = None
         
         # Create main window
         self.root = tk.Tk()
@@ -109,6 +111,17 @@ class Overlay:
         # Start file monitoring if file_to_watch is provided
         if self.file_to_watch:
             self._start_file_monitoring()
+            # Read initial content from file if read_file is True
+            if self.read_file:
+                try:
+                    if os.path.exists(self.file_to_watch):
+                        with open(self.file_to_watch, 'r', encoding='utf-8') as f:
+                            content = f.read()
+                        self.update_text(content)
+                    else:
+                        self.update_text("File not found")
+                except Exception:
+                    pass
     
     def _create_rounded_rectangle(self, x1, y1, x2, y2, radius, **kwargs):
         """Create a rounded rectangle on the canvas."""
@@ -227,41 +240,57 @@ class Overlay:
         """Run the overlay main loop."""
         self.root.mainloop()
     
-    def _start_file_monitoring(self):
-        """Start file monitoring in a background thread."""
-        self._stop_monitoring = False
-        self._monitor_thread = threading.Thread(target=self._monitor_file, daemon=True)
-        self._monitor_thread.start()
+    class _FileChangeHandler(FileSystemEventHandler):
+        """Handler for file system events."""
+        def __init__(self, overlay_instance):
+            super().__init__()
+            self.overlay = overlay_instance
+            # Store absolute path for comparison
+            self.watched_path = os.path.abspath(overlay_instance.file_to_watch)
+        
+        def on_modified(self, event):
+            if not event.is_directory and os.path.abspath(event.src_path) == self.watched_path:
+                self._update_text()
+        
+        def on_created(self, event):
+            if not event.is_directory and os.path.abspath(event.src_path) == self.watched_path:
+                self._update_text()
+        
+        def _update_text(self):
+            """Update text from file in main thread."""
+            if self.overlay.read_file:
+                try:
+                    with open(self.overlay.file_to_watch, 'r', encoding='utf-8') as f:
+                        content = f.read()
+                    self.overlay.root.after(0, lambda c=content: self.overlay.update_text(c))
+                except Exception:
+                    pass
+            else:
+                self.overlay.root.after(0, lambda: self.overlay.update_text(self.overlay.file_to_watch))
     
-    def _monitor_file(self):
-        """Monitor file for changes and update overlay text."""
-        last_mtime = None
-        while not self._stop_monitoring:
-            try:
-                if os.path.exists(self.file_to_watch):
-                    current_mtime = os.path.getmtime(self.file_to_watch)
-                    if last_mtime is None or current_mtime > last_mtime:
-                        last_mtime = current_mtime
-                        if self.read_file:
-                            try:
-                                with open(self.file_to_watch, 'r', encoding='utf-8') as f:
-                                    content = f.read()
-                                self.root.after(0, lambda c=content: self.update_text(c))
-                            except Exception:
-                                pass
-                        else:
-                            self.root.after(0, lambda: self.update_text(self.file_to_watch))
-                else:
-                    self.root.after(0, lambda: self.update_text("File not found"))
-            except Exception:
-                pass
-            time.sleep(0.5)
+    def _start_file_monitoring(self):
+        """Start file monitoring using watchdog observer."""
+        if not self.file_to_watch:
+            return
+        try:
+            self._file_handler = self._FileChangeHandler(self)
+            self._observer = Observer()
+            # Get directory path from file path
+            file_dir = os.path.dirname(os.path.abspath(self.file_to_watch))
+            if not file_dir:
+                file_dir = "."
+            self._observer.schedule(self._file_handler, file_dir, recursive=False)
+            self._observer.start()
+        except Exception:
+            pass
     
     def _stop_file_monitoring(self):
-        """Stop file monitoring thread."""
-        self._stop_monitoring = True
-        if self._monitor_thread:
-            self._monitor_thread.join(timeout=1.0)
+        """Stop file monitoring observer."""
+        if self._observer:
+            self._observer.stop()
+            self._observer.join(timeout=1.0)
+            self._observer = None
+        self._file_handler = None
 
 
 def main():
