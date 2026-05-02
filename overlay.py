@@ -12,7 +12,7 @@ import threading
 
 
 class Overlay:
-    def __init__(self, text="Overlay", position="top-right", opacity=0.7, font_size=16, file_to_watch=None, read_file=False):
+    def __init__(self, text="Overlay", position="top-right", opacity=0.7, font_size=16, file_to_watch=None, read_file=False, window_width=300, window_height=100, corner_radius=0):
         """
         Initialize the overlay window.
         
@@ -23,6 +23,9 @@ class Overlay:
             font_size: Size of the font
             file_to_watch: Path to file to monitor for changes
             read_file: If True, read the file content and display it; if False, display file path
+            window_width: Width of the window in pixels
+            window_height: Height of the window in pixels
+            corner_radius: Corner radius for rounded corners (0 for no rounding)
         """
         self.text = text
         self.position = position
@@ -30,6 +33,9 @@ class Overlay:
         self.font_size = font_size
         self.file_to_watch = file_to_watch
         self.read_file = read_file
+        self.window_width = window_width
+        self.window_height = window_height
+        self.corner_radius = corner_radius
         self._stop_monitoring = False
         self._monitor_thread = None
         
@@ -46,21 +52,25 @@ class Overlay:
         self.root.overrideredirect(True)
         
         # Set default window size
-        self.root.geometry("300x100")
+        self.root.geometry(f"{self.window_width}x{self.window_height}")
         
         # Create canvas for text
         self.canvas = tk.Canvas(
             self.root,
             bg="black",
             highlightthickness=0,
-            width=300,
-            height=100
+            width=self.window_width,
+            height=self.window_height
         )
         self.canvas.pack(fill=tk.BOTH, expand=True)
         
+        # Create rounded rectangle if corner_radius > 0
+        if self.corner_radius > 0:
+            self._create_rounded_rectangle(0, 0, self.window_width, self.window_height, self.corner_radius, fill="black")
+        
         # Create text item
         self.text_id = self.canvas.create_text(
-            150, 50,
+            self.window_width // 2, self.window_height // 2,
             text=self.text,
             fill="white",
             font=("Arial", self.font_size, "bold"),
@@ -79,6 +89,24 @@ class Overlay:
         if self.file_to_watch:
             self._start_file_monitoring()
     
+    def _create_rounded_rectangle(self, x1, y1, x2, y2, radius, **kwargs):
+        """Create a rounded rectangle on the canvas."""
+        points = [
+            x1 + radius, y1,
+            x2 - radius, y1,
+            x2, y1,
+            x2, y1 + radius,
+            x2, y2 - radius,
+            x2, y2,
+            x2 - radius, y2,
+            x1 + radius, y2,
+            x1, y2,
+            x1, y2 - radius,
+            x1, y1 + radius,
+            x1, y1
+        ]
+        return self.canvas.create_polygon(points, **kwargs, smooth=True)
+    
     def position_window(self):
         """Position the overlay window based on the specified position."""
         self.root.update_idletasks()
@@ -86,24 +114,21 @@ class Overlay:
         screen_width = self.root.winfo_screenwidth()
         screen_height = self.root.winfo_screenheight()
         
-        window_width = 300
-        window_height = 100
-        
         # Calculate position based on position parameter
         positions = {
             "top-left": (10, 10),
-            "top-right": (screen_width - window_width - 10, 10),
-            "bottom-left": (10, screen_height - window_height - 10),
-            "bottom-right": (screen_width - window_width - 10, screen_height - window_height - 10),
-            "center": ((screen_width - window_width) // 2, (screen_height - window_height) // 2)
+            "top-right": (screen_width - self.window_width - 10, 10),
+            "bottom-left": (10, screen_height - self.window_height - 10),
+            "bottom-right": (screen_width - self.window_width - 10, screen_height - self.window_height - 10),
+            "center": ((screen_width - self.window_width) // 2, (screen_height - self.window_height) // 2)
         }
         
         if self.position in positions:
             x, y = positions[self.position]
-            self.root.geometry(f"{window_width}x{window_height}+{x}+{y}")
+            self.root.geometry(f"{self.window_width}x{self.window_height}+{x}+{y}")
         else:
             # Default to top-right
-            self.root.geometry(f"{window_width}x{window_height}+{screen_width - window_width - 10}+10")
+            self.root.geometry(f"{self.window_width}x{self.window_height}+{screen_width - self.window_width - 10}+10")
     
     def update_text(self, new_text):
         """Update the displayed text."""
@@ -207,6 +232,12 @@ def main():
                         help="Window opacity (0.0 to 1.0)")
     parser.add_argument("-s", "--font-size", type=int, default=16,
                         help="Font size")
+    parser.add_argument("-w", "--width", type=int, default=300,
+                        help="Window width in pixels")
+    parser.add_argument("-H", "--height", type=int, default=100,
+                        help="Window height in pixels")
+    parser.add_argument("-c", "--corner-radius", type=int, default=0,
+                        help="Corner radius for rounded corners (0 for no rounding)")
     parser.add_argument("-f", "--file", help="File path to monitor for changes")
     parser.add_argument("-r", "--read-file", action="store_true",
                         help="Read file content and display it (use with -f)")
@@ -219,7 +250,10 @@ def main():
         opacity=args.opacity,
         font_size=args.font_size,
         file_to_watch=args.file,
-        read_file=args.read_file
+        read_file=args.read_file,
+        window_width=args.width,
+        window_height=args.height,
+        corner_radius=args.corner_radius
     )
     
     try:

@@ -9,6 +9,8 @@ A semi-transparent overlay text display application built with Python and tkinte
 - Multiple position options (top-left, top-right, bottom-left, bottom-right, center)
 - Adjustable opacity (0.0 to 1.0)
 - Customizable font size
+- Customizable window size (width and height)
+- Rounded corners support
 - Drag and drop functionality
 - Right-click context menu for hide/show/quit
 
@@ -53,6 +55,9 @@ python overlay.py
 | `--position` | `-p` | Position on screen | "top-right" |
 | `--opacity` | `-o` | Window opacity (0.0 to 1.0) | 0.7 |
 | `--font-size` | `-s` | Font size | 16 |
+| `--width` | `-w` | Window width in pixels | 300 |
+| `--height` | `-H` | Window height in pixels | 100 |
+| `--corner-radius` | `-c` | Corner radius for rounded corners (0 for no rounding) | 0 |
 | `--file` | `-f` | File path to monitor for changes | None |
 | `--read-file` | `-r` | Read file content and display it (use with -f) | False |
 
@@ -82,6 +87,12 @@ Display centered text with default settings:
 
 ```bash
 python overlay.py -p center
+```
+
+Custom window size with rounded corners:
+
+```bash
+python overlay.py -w 400 -H 150 -c 20
 ```
 
 ### File Monitoring
