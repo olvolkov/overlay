@@ -9,13 +9,14 @@ import sys
 import time
 import os
 import threading
+import ctypes
 
 
 class Overlay:
     # Transparent color key used to make window corners invisible
     TRANSPARENT_COLOR = "#000001"
 
-    def __init__(self, text="Overlay", position="top-right", opacity=0.7, font_size=16, file_to_watch=None, read_file=False, window_width=300, window_height=100, corner_radius=0):
+    def __init__(self, text="Overlay", position="top-right", opacity=0.7, font_size=16, file_to_watch=None, read_file=False, window_width=300, window_height=100, corner_radius=0, clickable=True):
         """
         Initialize the overlay window.
         
@@ -29,6 +30,7 @@ class Overlay:
             window_width: Width of the window in pixels
             window_height: Height of the window in pixels
             corner_radius: Corner radius for rounded corners (0 for no rounding)
+            clickable: If False, window is transparent to mouse clicks (not clickable)
         """
         self.text = text
         self.position = position
@@ -39,6 +41,7 @@ class Overlay:
         self.window_width = window_width
         self.window_height = window_height
         self.corner_radius = corner_radius
+        self.clickable = clickable
         self._stop_monitoring = False
         self._monitor_thread = None
         
@@ -90,13 +93,18 @@ class Overlay:
             anchor="center"
         )
         
-        # Bind events
-        self.root.bind("<Button-1>", self.on_click)
-        self.root.bind("<B1-Motion>", self.on_drag)
-        self.root.bind("<Button-3>", self.on_right_click)
+        # Bind events (only if clickable)
+        if self.clickable:
+            self.root.bind("<Button-1>", self.on_click)
+            self.root.bind("<B1-Motion>", self.on_drag)
+            self.root.bind("<Button-3>", self.on_right_click)
         
         # Position the window
         self.position_window()
+        
+        if not self.clickable:
+            # Apply WS_EX_TRANSPARENT after window is fully created and positioned
+            self.root.after(0, self._set_transparent_style)
         
         # Start file monitoring if file_to_watch is provided
         if self.file_to_watch:
@@ -142,6 +150,31 @@ class Overlay:
         else:
             # Default to top-right
             self.root.geometry(f"{self.window_width}x{self.window_height}+{screen_width - self.window_width - 10}+10")
+    
+    def _set_transparent_style(self):
+        """Set WS_EX_TRANSPARENT + WS_EX_LAYERED extended styles to make window
+        pass mouse events through to windows underneath."""
+        try:
+            # WS_EX_TRANSPARENT requires WS_EX_LAYERED to work for click-through
+            GWL_EXSTYLE = -20
+            WS_EX_TRANSPARENT = 0x00000020
+            WS_EX_LAYERED = 0x00080000
+
+            user32 = ctypes.windll.user32
+
+            # winfo_id() returns the HWND of the Tk internal child window.
+            # We need the top-level window HWND, which is its ancestor.
+            child_hwnd = self.root.winfo_id()
+            hwnd = user32.GetAncestor(child_hwnd, 2)  # GA_ROOT = 2
+            if hwnd == 0:
+                hwnd = child_hwnd
+
+            ex_style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+            # Both WS_EX_LAYERED and WS_EX_TRANSPARENT are required for click-through
+            new_ex_style = ex_style | WS_EX_LAYERED | WS_EX_TRANSPARENT
+            user32.SetWindowLongW(hwnd, GWL_EXSTYLE, new_ex_style)
+        except Exception:
+            pass
     
     def update_text(self, new_text):
         """Update the displayed text."""
@@ -254,6 +287,8 @@ def main():
     parser.add_argument("-f", "--file", help="File path to monitor for changes")
     parser.add_argument("-r", "--read-file", action="store_true",
                         help="Read file content and display it (use with -f)")
+    parser.add_argument("-nc", "--no-clickable", action="store_true",
+                        help="Make overlay non-clickable (transparent to mouse events)")
     
     args = parser.parse_args()
     
@@ -266,7 +301,8 @@ def main():
         read_file=args.read_file,
         window_width=args.width,
         window_height=args.height,
-        corner_radius=args.corner_radius
+        corner_radius=args.corner_radius,
+        clickable=not args.no_clickable
     )
     
     try:

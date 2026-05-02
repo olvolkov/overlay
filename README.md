@@ -51,15 +51,16 @@ python overlay.py
 
 | Argument | Short | Description | Default |
 |----------|-------|-------------|---------|
-| `--text` | `-t` | Text to display | "Overlay" |
-| `--position` | `-p` | Position on screen | "top-right" |
-| `--opacity` | `-o` | Window opacity (0.0 to 1.0) | 0.7 |
-| `--font-size` | `-s` | Font size | 16 |
-| `--width` | `-w` | Window width in pixels | 300 |
-| `--height` | `-H` | Window height in pixels | 100 |
-| `--corner-radius` | `-c` | Corner radius for rounded corners (0 for no rounding) | 0 |
-| `--file` | `-f` | File path to monitor for changes | None |
-| `--read-file` | `-r` | Read file content and display it (use with -f) | False |
+| `--text` | `-t`  | Text to display | "Overlay" |
+| `--position` | `-p`  | Position on screen | "top-right" |
+| `--opacity` | `-o`  | Window opacity (0.0 to 1.0) | 0.7 |
+| `--font-size` | `-s`  | Font size | 16 |
+| `--width` | `-w`  | Window width in pixels | 300 |
+| `--height` | `-H`  | Window height in pixels | 100 |
+| `--corner-radius` | `-c`  | Corner radius for rounded corners (0 for no rounding) | 0 |
+| `--file` | `-f`  | File path to monitor for changes | None |
+| `--read-file` | `-r`  | Read file content and display it (use with -f) | False |
+| `--no-clickable` | `-nc` | Make overlay non-clickable (transparent to mouse events) | False |
 
 ### Position Options
 
@@ -107,6 +108,14 @@ Monitor a file and display its content:
 
 ```bash
 python overlay.py -f "C:/path/to/file.txt" -r
+```
+
+### Non-clickable Overlay
+
+Make the overlay non-clickable (transparent to mouse events) so it doesn't interfere with other interfaces:
+
+```bash
+python overlay.py --no-clickable
 ```
 
 ## Interaction
