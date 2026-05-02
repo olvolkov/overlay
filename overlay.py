@@ -12,6 +12,9 @@ import threading
 
 
 class Overlay:
+    # Transparent color key used to make window corners invisible
+    TRANSPARENT_COLOR = "#000001"
+
     def __init__(self, text="Overlay", position="top-right", opacity=0.7, font_size=16, file_to_watch=None, read_file=False, window_width=300, window_height=100, corner_radius=0):
         """
         Initialize the overlay window.
@@ -46,7 +49,6 @@ class Overlay:
         # Set window attributes for overlay behavior
         self.root.attributes("-topmost", True)  # Always on top
         self.root.attributes("-alpha", self.opacity)  # Set transparency
-        self.root.configure(bg="black")
         
         # Remove window border/decorations
         self.root.overrideredirect(True)
@@ -54,10 +56,21 @@ class Overlay:
         # Set default window size
         self.root.geometry(f"{self.window_width}x{self.window_height}")
         
+        if self.corner_radius > 0:
+            # Use a transparent color key so corners outside the rounded rect are invisible
+            bg_color = "black"
+            self.root.configure(bg=self.TRANSPARENT_COLOR)
+            self.root.attributes("-transparentcolor", self.TRANSPARENT_COLOR)
+            canvas_bg = self.TRANSPARENT_COLOR
+        else:
+            bg_color = "black"
+            self.root.configure(bg="black")
+            canvas_bg = "black"
+        
         # Create canvas for text
         self.canvas = tk.Canvas(
             self.root,
-            bg="black",
+            bg=canvas_bg,
             highlightthickness=0,
             width=self.window_width,
             height=self.window_height
@@ -66,7 +79,7 @@ class Overlay:
         
         # Create rounded rectangle if corner_radius > 0
         if self.corner_radius > 0:
-            self._create_rounded_rectangle(0, 0, self.window_width, self.window_height, self.corner_radius, fill="black")
+            self._create_rounded_rectangle(0, 0, self.window_width, self.window_height, self.corner_radius, fill=bg_color, outline=bg_color)
         
         # Create text item
         self.text_id = self.canvas.create_text(
@@ -105,7 +118,7 @@ class Overlay:
             x1, y1 + radius,
             x1, y1
         ]
-        return self.canvas.create_polygon(points, **kwargs, smooth=True)
+        return self.canvas.create_polygon(points, **kwargs, smooth=True, splinesteps=36)
     
     def position_window(self):
         """Position the overlay window based on the specified position."""
